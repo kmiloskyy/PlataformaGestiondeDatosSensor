@@ -1,6 +1,6 @@
 # Perseo · Plataforma de gestión de datos de sensores
 
-Perseo permite grabar señales de sensores **Polar Verity Sense** y **Polar H10** conectados por Bluetooth Low Energy (BLE). Desde la web podés asignar sensores a sujetos de estudio, iniciar una grabación con varios dispositivos, ver las señales en vivo y descargar las muestras para analizarlas.
+Perseo permite grabar señales de sensores **Polar Verity Sense** y **Polar H10** conectados por Bluetooth Low Energy (BLE). Desde la web puedes asignar sensores a sujetos de estudio, iniciar una grabación con varios dispositivos, ver las señales en vivo y descargar las muestras para analizarlas.
 
 ## Funcionalidades
 
@@ -44,7 +44,7 @@ npm --prefix frontend ci
 docker compose -f backend/docker-compose.yml up -d
 ```
 
-Con Docker Compose, el backend usa los valores locales definidos en el proyecto. Si usás otra instancia de PostgreSQL, copiá [`backend/.env.example`](backend/.env.example) a `backend/.env` y completá `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD` y `DB_DATABASE`. `AUTH_SECRET` permite conservar la validez de las sesiones de usuario al reiniciar la API.
+Con Docker Compose, el backend usa los valores locales definidos en el proyecto. Si usás otra instancia de PostgreSQL, copia[`backend/.env.example`](backend/.env.example) a `backend/.env` y completá `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD` y `DB_DATABASE`. `AUTH_SECRET` permite conservar la validez de las sesiones de usuario al reiniciar la API.
 
 ### 2. Iniciar la API y la web
 
@@ -54,7 +54,7 @@ npm run dev
 
 Abrí la [interfaz web](http://localhost:5173). El comando inicia NestJS y luego Vite. Podés comprobar el arranque de la API en la [ruta de salud](http://localhost:3000/api/salud).
 
-En desarrollo, con la carga de datos de demostración habilitada, podés ingresar con estas cuentas locales.
+En desarrollo, con la carga de datos de demostración habilitada, puedes ingresar con estas cuentas locales.
 
 | Rol | Correo | Contraseña |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ En desarrollo, con la carga de datos de demostración habilitada, podés ingresa
 
 ### 3. Conectar el puente y grabar
 
-Emparejá los dispositivos Polar en la configuración Bluetooth de Windows. Con la API en marcha, abrí otra terminal en la raíz del repositorio y ejecutá el puente.
+Empareja los dispositivos Polar en la configuración Bluetooth de Windows. Con la API en marcha, abre otra terminal en la raíz del repositorio y ejecutá el puente.
 
 ```powershell
 Set-Location puente
@@ -71,9 +71,9 @@ dotnet build -c Release -o bin
 .\bin\puente-polar.exe
 ```
 
-1. Entrá como profesor y abrí **Sensores** para asignar cada dispositivo detectado a un sujeto de estudio.
-2. En **Grabación en vivo**, seleccioná los sensores y las señales que querés registrar. Iniciá la grabación y consultá las lecturas en **Gráficos**.
-3. Detené la grabación y abrí **Sesiones y reportes** para revisar las muestras o descargarlas.
+1. Entra como profesor y abre **Sensores** para asignar cada dispositivo detectado a un sujeto de estudio.
+2. En **Grabación en vivo**, selecciona los sensores y las señales que queres registrar. Inicia la grabación y consulta las lecturas en **Gráficos**.
+3. Detené la grabación y abre **Sesiones y reportes** para revisar las muestras o descargarlas.
 
 ## Comandos de desarrollo
 

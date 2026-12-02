@@ -3,6 +3,7 @@ import { fileURLToPath, URL } from 'node:url'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
+import { destinoApi } from './scripts/api-dev.mjs'
 
 // https://vite.dev/config/
 export default defineConfig({
@@ -17,6 +18,6 @@ export default defineConfig({
   },
   server: {
     // En desarrollo el navegador habla con Vite (5173) y Vite reenvía /api al backend Nest (3000): así no hace falta CORS.
-    proxy: { '/api': process.env.VITE_API_URL ?? 'http://localhost:3000' },
+    proxy: { '/api': destinoApi },
   },
 })

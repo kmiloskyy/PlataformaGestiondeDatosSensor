@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import PanelSesion from '../src/components/PanelSesion.vue'
 import UltimoPaquete from '../src/components/UltimoPaquete.vue'
 import GraficoSesion from '../src/components/GraficoSesion.vue'
@@ -19,9 +20,12 @@ function conexion(s) {
 
 function estado(s) {
   if (store.errores.estado) return 'Sin confirmación de la API'
-  if (!conexion(s)?.disponible) return 'Sensor sin conexión'
+  const sensor = conexion(s)
+  if (!sensor?.disponible) return 'Sensor sin conexión'
   if (store.errores.lecturasActivas) return 'No se pudo consultar la última lectura'
-  return tiempos.value.has(s.id_sesion) ? 'Recibiendo datos' : 'Esperando lecturas'
+  const recibeDatos = tiempos.value.has(s.id_sesion)
+  if (Object.keys(sensor.errores ?? {}).length) return recibeDatos ? 'Recibiendo datos con avisos' : 'Error al iniciar señales'
+  return recibeDatos ? 'Recibiendo datos' : 'Esperando lecturas válidas'
 }
 </script>
 
@@ -30,6 +34,7 @@ function estado(s) {
     <header class="pagina-encabezado">
       <h1>Grabación en vivo</h1>
       <p>Inicia los Polar juntos y consulta las señales de cada persona o ubicación por separado.</p>
+      <div class="controles"><RouterLink to="/graficos">Ver todos los gráficos</RouterLink></div>
     </header>
     <div class="medicion-grid">
       <PanelSesion />

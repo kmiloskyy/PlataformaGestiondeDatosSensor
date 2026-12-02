@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 import Inicio from '../../views/inicio.vue'
 import Grabacion from '../../views/grabacion.vue'
+import Graficos from '../../views/Graficos.vue'
 import Sesiones from '../../views/sesiones.vue'
 import Dispositivos from '../../views/dispositivos.vue'
 import Puente from '../../views/puente.vue'
@@ -16,6 +17,11 @@ const routes = [
     path: '/grabacion',
     name: 'Grabacion',
     component: Grabacion
+  },
+  {
+    path: '/graficos',
+    name: 'Graficos',
+    component: Graficos
   },
   {
     path: '/sesiones',

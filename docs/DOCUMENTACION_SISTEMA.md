@@ -335,7 +335,7 @@ Ejemplo (una sesión de 1 segundo con acelerómetro y FC):
    ```
    npm --prefix backend install
    npm --prefix frontend install
-   npm --prefix frontend run dev
+   npm run dev
    ```
    Vite muestra la URL de la web. NestJS sirve por defecto en `http://localhost:3000/api` y crea las tablas y un sujeto de demostración. Ctrl+C detiene ambos procesos.
 3. **Puente** (Windows)

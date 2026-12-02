@@ -152,6 +152,7 @@ export class ConsultasService {
       FROM "Vinculacion" v
       JOIN "Muestreo_datos" m ON m.id_vinculacion = v.id_vinculacion
       WHERE v.id_sesion = ANY($1) AND m.timestamp > now() - interval '5 seconds'
+        AND (m.tipo_dato <> 'fc' OR m.frecuencia_cardiaca > 0)
       GROUP BY v.id_sesion`, [ids]);
   }
 

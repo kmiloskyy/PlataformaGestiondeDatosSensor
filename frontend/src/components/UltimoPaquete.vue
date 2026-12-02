@@ -36,8 +36,9 @@ const json = computed(() => {
     <p v-if="store.errores.estado || (idSesion != null && store.errores.ultimo)" class="estado err" role="alert">No se pudieron consultar las lecturas.</p>
     <p v-else-if="idSesion == null" class="estado">Inicia una grabación para ver las lecturas.</p>
     <p v-else-if="!lectura?.paquete" class="estado">Esperando el primer paquete del sensor.</p>
-    <p v-else-if="lectura.edad_s < 5" class="estado ok">Recibiendo datos</p>
-    <p v-else class="estado warn">Última lectura hace {{ Math.round(lectura.edad_s) }} s</p>
+    <p v-else-if="lectura.edad_s < 5 && lectura.paquete.frecuencia_cardiaca === 0" class="estado warn">El Polar reporta frecuencia cardíaca sin lectura.</p>
+    <p v-else-if="lectura.edad_s < 5" class="estado ok">Recibiendo paquetes del Polar</p>
+    <p v-else class="estado warn">Último paquete hace {{ Math.round(lectura.edad_s) }} s</p>
 
     <template v-if="lectura?.fc_crudo">
       <h3>Bytes de frecuencia cardíaca</h3>

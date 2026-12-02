@@ -18,6 +18,9 @@ import { estadoPuente, puenteDisponible, store } from '../store.js'
         <span class="icono"></span> Grabación en Vivo
         <span v-if="store.estado?.midiendo && !store.errores.estado" class="rec-dot" aria-label="Grabación en curso"></span>
       </RouterLink>
+      <RouterLink to="/graficos" class="nav-link">
+        Gráficos
+      </RouterLink>
       <RouterLink to="/sesiones" class="nav-link">
         <span class="icono"></span> Sesiones y Reportes
       </RouterLink>

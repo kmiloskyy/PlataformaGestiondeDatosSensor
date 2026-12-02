@@ -90,3 +90,5 @@ export const NOMBRES: Record<ClaveDato, string> = {
 };
 
 export const esClave = (x: unknown): x is ClaveDato => typeof x === 'string' && (CLAVES as readonly string[]).includes(x);
+
+export const esPolarH10 = (nombre: string | null) => /\bPolar\s+H10\b/i.test(nombre ?? '');

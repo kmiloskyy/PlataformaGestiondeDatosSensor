@@ -74,6 +74,56 @@ describe('grabación simultánea', () => {
     expect(transaccion).not.toHaveBeenCalled();
   });
 
+  it('configura y guarda señales distintas para un H10 y un Verity Sense en la misma grabación', async () => {
+    const { medicion, ingesta, em } = crearServicios();
+    medicion.estadoParaPuente(brazo, 'Polar H10 123456', 'fc,acc');
+    medicion.estadoParaPuente(pierna, 'Polar Sense 654321', 'fc,acc,gyro,mag,ppg,ppi');
+    const estado = await medicion.iniciar({
+      asignaciones: [
+        { ...solicitud.asignaciones[0], datos: ['fc'] },
+        { ...solicitud.asignaciones[1], datos: ['gyro'] },
+      ],
+    });
+
+    expect(estado.sesiones_activas.map((sesion) => sesion.datos)).toEqual([['fc'], ['gyro']]);
+    expect(medicion.estadoParaPuente(brazo).datos).toEqual(['fc']);
+    expect(medicion.estadoParaPuente(pierna).datos).toEqual(['gyro']);
+    const timestamp = '2026-11-25T14:00:00.000Z';
+    const paquete = { timestamp, frecuencia_cardiaca: 73, rr_ms: [820], giroscopio: [{ timestamp, x: 1, y: 2, z: 3 }] };
+    await ingesta.guardar({ ...paquete, id_sesion: 101, direccion_mac: brazo, dispositivo: 'Polar H10 123456' });
+    await ingesta.guardar({ ...paquete, id_sesion: 102, direccion_mac: pierna, dispositivo: 'Polar Sense 654321' });
+
+    expect(em.insert).toHaveBeenNthCalledWith(1, MuestreoDatos, [
+      expect.objectContaining({ tipo_dato: 'fc', id_vinculacion: 201 }),
+      expect.objectContaining({ tipo_dato: 'rr', id_vinculacion: 201 }),
+    ]);
+    expect(em.insert).toHaveBeenNthCalledWith(2, MuestreoDatos, [
+      expect.objectContaining({ tipo_dato: 'gyro', id_vinculacion: 202 }),
+    ]);
+  });
+
+  it('rechaza señales inválidas o sin acceso por Bluetooth antes de crear sesiones', async () => {
+    const { medicion, transaccion } = crearServicios();
+    medicion.estadoParaPuente(brazo, 'Polar H10 123456', 'fc,gyro');
+    medicion.estadoParaPuente(pierna, 'Polar Verity Sense 654321', 'fc,gyro');
+    expect(medicion.estado().puentes.map((puente) => puente.datos_disponibles)).toEqual([['fc'], ['fc', 'gyro']]);
+    for (const datos of [['acc'], ['gyro']]) {
+      await expect(medicion.iniciar({
+        asignaciones: [
+          { ...solicitud.asignaciones[0], datos },
+          { ...solicitud.asignaciones[1], datos: ['gyro'] },
+        ],
+      })).rejects.toMatchObject({ response: { errores: [expect.stringContaining('Polar H10 123456')] } });
+    }
+    await expect(medicion.iniciar({ asignaciones: [{ ...solicitud.asignaciones[0], datos: [] }] }))
+      .rejects.toMatchObject({ status: 400 });
+    expect(transaccion).not.toHaveBeenCalled();
+
+    medicion.estadoParaPuente(brazo, 'Polar H10 123456', 'fc,acc');
+    const recuperado = await medicion.iniciar({ asignaciones: [{ ...solicitud.asignaciones[0], datos: ['acc'] }] });
+    expect(recuperado.sesiones_activas[0].datos).toEqual(['acc']);
+  });
+
   it('guarda cada lectura en su vinculación y descarta una MAC cruzada', async () => {
     const { medicion, ingesta, em } = crearServicios();
     medicion.estadoParaPuente(brazo);

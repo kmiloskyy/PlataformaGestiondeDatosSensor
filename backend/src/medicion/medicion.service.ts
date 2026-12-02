@@ -3,8 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import { SesionGrabacion } from '../entities/sesiongrabacion.entity.js';
 import { SujetoEstudio } from '../entities/sujeto-estudio.entity.js';
-import { normalizarMac, validarAsignaciones, validarInicio } from '../datos/validacion.js';
-import type { ClaveDato } from '../datos/catalogo.js';
+import { normalizarMac, validarAsignaciones, validarInicio, validarNombreSesion, type AsignacionSensor } from '../datos/validacion.js';
+import { CLAVES, esClave, esPolarH10, NOMBRES, type ClaveDato } from '../datos/catalogo.js';
 
 const VIGENCIA_PUENTE_MS = 10000;
 
@@ -25,6 +25,7 @@ interface EstadoPuente {
   errores: Record<string, string>;
   dispositivo: string | null;
   direccion_mac: string | null;
+  datos_disponibles?: ClaveDato[];
 }
 
 /** Una sesión por sensor, con un único inicio y cierre para el conjunto activo. */
@@ -75,9 +76,17 @@ export class MedicionService implements OnModuleInit {
     };
   }
 
-  private verPuente({ visto, ...estado }: EstadoPuente) {
+  private datosDisponibles(puente: EstadoPuente): ClaveDato[] {
+    const h10 = esPolarH10(puente.dispositivo);
+    const declarados = puente.datos_disponibles ?? (puente.errores.PMD ? ['fc'] : CLAVES);
+    return CLAVES.filter((dato) => declarados.includes(dato) && (!h10 || dato === 'fc' || dato === 'acc'));
+  }
+
+  private verPuente(puente: EstadoPuente) {
+    const { visto, ...estado } = puente;
     return {
       ...estado,
+      datos_disponibles: this.datosDisponibles(puente),
       visto_hace_s: visto ? +((Date.now() - visto) / 1000).toFixed(1) : null,
       disponible: visto > 0 && Date.now() - visto <= VIGENCIA_PUENTE_MS,
     };
@@ -94,7 +103,7 @@ export class MedicionService implements OnModuleInit {
     };
   }
 
-  estadoParaPuente(direccion?: string, dispositivo?: string) {
+  estadoParaPuente(direccion?: string, dispositivo?: string, datosDisponibles?: string) {
     if (direccion == null) {
       this.puenteLegado.visto = Date.now();
       const sesion = this.getActiva();
@@ -102,9 +111,13 @@ export class MedicionService implements OnModuleInit {
     }
     const mac = normalizarMac(direccion);
     if (!mac) throw new BadRequestException({ errores: ['dirección MAC inválida'] });
-    const puente = this.puentes.get(mac) ?? { visto: 0, activos: [], errores: {}, dispositivo: null, direccion_mac: mac };
+    const puente: EstadoPuente = this.puentes.get(mac) ?? { visto: 0, activos: [], errores: {}, dispositivo: null, direccion_mac: mac };
     puente.visto = Date.now();
     if (typeof dispositivo === 'string' && dispositivo.trim()) puente.dispositivo = dispositivo.trim();
+    if (typeof datosDisponibles === 'string') {
+      const declarados = datosDisponibles.split(',');
+      puente.datos_disponibles = CLAVES.filter((dato) => declarados.includes(dato));
+    }
     this.puentes.set(mac, puente);
     return { ...this.resumen(this.sesionDe(mac)), puente: this.verPuente(puente) };
   }
@@ -116,23 +129,37 @@ export class MedicionService implements OnModuleInit {
   private async crearSesiones(body: unknown) {
     const campos = typeof body === 'object' && body !== null ? body as Record<string, unknown> : null;
     const grupo = campos && 'asignaciones' in campos;
-    const lote = grupo ? validarAsignaciones(campos.asignaciones) : null;
-    if (lote?.errores.length) throw new BadRequestException({ errores: lote.errores });
-    const { errores, valor } = validarInicio(lote ? { ...campos, id_sujeto: lote.valor[0].id_sujeto } : body);
-    if (!valor) throw new BadRequestException({ errores });
-
     const disponibles = [...this.puentes.values()].filter((puente) => this.verPuente(puente).disponible);
-    if (!lote && disponibles.length > 1) {
-      throw new BadRequestException({ errores: ['selecciona los sensores que quieres grabar'] });
+    let asignaciones: (Omit<AsignacionSensor, 'direccion_mac'> & { direccion_mac: string | null })[];
+    let nombreSesion: string | undefined;
+    if (grupo) {
+      const { errores, valor } = validarAsignaciones(campos.asignaciones, campos.datos);
+      nombreSesion = validarNombreSesion(campos.nombre_sesion, errores);
+      if (errores.length) throw new BadRequestException({ errores });
+      asignaciones = valor;
+    } else {
+      const { errores, valor } = validarInicio(body);
+      if (!valor) throw new BadRequestException({ errores });
+      if (disponibles.length > 1) {
+        throw new BadRequestException({ errores: ['selecciona los sensores que quieres grabar'] });
+      }
+      nombreSesion = valor.nombre_sesion;
+      asignaciones = [{
+        direccion_mac: disponibles[0]?.direccion_mac ?? null, id_sujeto: valor.id_sujeto,
+        ubicacion: null, datos: valor.datos,
+      }];
     }
-    const asignaciones = lote?.valor ?? [{
-      direccion_mac: disponibles[0]?.direccion_mac ?? null,
-      id_sujeto: valor.id_sujeto,
-      ubicacion: null,
-    }];
-    for (const { direccion_mac } of asignaciones) {
-      if (direccion_mac && !disponibles.some((puente) => puente.direccion_mac === direccion_mac)) {
+    for (const { direccion_mac, datos } of asignaciones) {
+      if (!direccion_mac) continue;
+      const puente = disponibles.find((p) => p.direccion_mac === direccion_mac);
+      if (!puente) {
         throw new BadRequestException({ errores: [`el sensor ${direccion_mac} no está disponible`] });
+      }
+      const permitidos = this.datosDisponibles(puente);
+      const rechazados = datos.filter((dato) => !permitidos.includes(dato));
+      if (rechazados.length) {
+        const sensor = puente.dispositivo ?? direccion_mac;
+        throw new BadRequestException({ errores: [`${sensor}: señales no disponibles (${rechazados.map((dato) => NOMBRES[dato]).join(', ')})`] });
       }
     }
 
@@ -142,25 +169,25 @@ export class MedicionService implements OnModuleInit {
       if (!sujetos.has(id)) throw new BadRequestException({ errores: [`no existe el sujeto de estudio ${id}`] });
     }
     if (this.activas.size) {
-      if (lote || this.activas.size !== 1 || this.getActiva()?.direccion_mac) {
+      if (grupo || this.activas.size !== 1 || this.getActiva()?.direccion_mac) {
         throw new ConflictException({ errores: ['ya hay una grabación en curso'] });
       }
       await this.cerrarSesiones();
     }
 
     const fecha_inicio = new Date();
-    const sesiones = await this.ds.transaction((em) => em.save(SesionGrabacion, asignaciones.map((asignacion) => ({
+    const sesiones = await this.ds.transaction((em) => em.save(SesionGrabacion, asignaciones.map(({ datos, ...asignacion }) => ({
       ...asignacion,
-      Nombre_sesion: valor.nombre_sesion ?? `Sesión de ${sujetos.get(asignacion.id_sujeto)}`.slice(0, 120),
+      Nombre_sesion: nombreSesion ?? `Sesión de ${sujetos.get(asignacion.id_sujeto)}`.slice(0, 120),
       fecha_inicio,
       estado_sesion: 'en_curso',
       fecha_fin: null,
-      datos_seleccionados: valor.datos,
+      datos_seleccionados: datos,
     }))));
     for (const s of sesiones) {
       const activa = {
         id_sesion: s.id_sesion, id_sujeto: s.id_sujeto, sujeto: sujetos.get(s.id_sujeto)!,
-        nombre_sesion: s.Nombre_sesion, datos: valor.datos, fecha_inicio,
+        nombre_sesion: s.Nombre_sesion, datos: s.datos_seleccionados?.filter(esClave) ?? [], fecha_inicio,
         direccion_mac: s.direccion_mac, ubicacion: s.ubicacion,
       };
       this.activas.set(s.id_sesion, activa);
@@ -202,7 +229,10 @@ export class MedicionService implements OnModuleInit {
 
   private limpiarFlujos(mac: string | null) {
     const puente = mac ? this.puentes.get(mac) : this.puenteLegado;
-    if (puente) { puente.activos = []; puente.errores = {}; }
+    if (!puente) return;
+    const pmd = puente.errores.PMD;
+    puente.activos = [];
+    puente.errores = pmd ? { PMD: pmd } : {};
   }
 
   registrarPuente(b: { activos?: unknown; errores?: unknown; dispositivo?: unknown; direccion_mac?: unknown; id_sesion?: unknown }) {

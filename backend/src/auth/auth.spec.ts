@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenException, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import type { ExecutionContext } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Reflector } from '@nestjs/core';
 import type { Repository } from 'typeorm';
 import type { Rol } from '../entities/rol.entity.js';
@@ -20,7 +21,8 @@ const repoSujetos = {
   findOne: vi.fn(async ({ where }: { where: Partial<SujetoEstudio> }) =>
     usuarios.find((u) => (where.correo ? u.correo === where.correo : u.id_sujeto === where.id_sujeto)) ?? null),
 };
-const auth = new AuthService(repoSujetos as unknown as Repository<SujetoEstudio>, {} as Repository<Rol>);
+const crearAuth = (config: ConfigService) => new AuthService(repoSujetos as unknown as Repository<SujetoEstudio>, {} as Repository<Rol>, config);
+const auth = crearAuth(new ConfigService());
 const guard = new AuthGuard(auth, new Reflector());
 
 async function tokenDe(correo: string, clave: string) {
@@ -35,6 +37,15 @@ function contexto(authorization: string | undefined, handler: object) {
 const proto = ConsultasController.prototype;
 
 describe('roles', () => {
+  it('conserva la sesión en otra instancia con el mismo secreto configurado', async () => {
+    const config = new ConfigService({ AUTH_SECRET: 'secreto-de-prueba' });
+    const { token } = await crearAuth(config).login('profe@polar.cl', 'clave-profe');
+    const reiniciado = crearAuth(new ConfigService({ AUTH_SECRET: 'secreto-de-prueba' }));
+    expect((await reiniciado.exigir(`Bearer ${token}`, 'profesor')).id_sujeto).toBe(1);
+    const distinto = crearAuth(new ConfigService({ AUTH_SECRET: 'otro-secreto-de-prueba' }));
+    await expect(distinto.usuarioDe(`Bearer ${token}`)).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
   it('login devuelve el rol y rechaza claves malas', async () => {
     expect((await auth.login('ana@polar.cl', 'clave-ana')).usuario.rol).toBe('alumno');
     await expect(auth.login('ana@polar.cl', 'otra')).rejects.toBeInstanceOf(UnauthorizedException);

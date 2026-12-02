@@ -1,18 +1,29 @@
 // Cliente de la API del backend (Nest). Todas las rutas cuelgan de /api.
 import { cerrarSesion, sesion } from './auth.js'
 
-const cabeceras = (extra = {}) => (sesion.token ? { ...extra, Authorization: `Bearer ${sesion.token}` } : extra)
+async function solicitar(url, opciones = {}) {
+  const token = sesion.token
+  const headers = new Headers(opciones.headers)
+  if (token) headers.set('Authorization', `Bearer ${token}`)
 
-// Un 401 con sesión guardada significa token vencido o inválido: se cierra la sesión y se vuelve al login.
-function sesionVencida(r) {
-  if (r.status === 401 && sesion.token) cerrarSesion()
+  let respuesta
+  try {
+    respuesta = await fetch(url, { ...opciones, headers })
+  } catch (error) {
+    if (opciones.signal?.aborted) throw error
+    throw new Error('No se pudo conectar con la API.')
+  }
+  if (respuesta.status === 401 && token && token === sesion.token) cerrarSesion()
+  return respuesta
 }
 
 async function pedir(url, opciones = {}) {
-  const r = await fetch(url, { ...opciones, headers: cabeceras(opciones.headers) })
-  sesionVencida(r)
+  const r = await solicitar(url, opciones)
   const datos = await r.json().catch(() => null)
-  if (!r.ok) throw new Error(datos?.errores?.join('\n') ?? datos?.message ?? `Error ${r.status}`)
+  if (!r.ok) {
+    if ([502, 503, 504].includes(r.status)) throw new Error(`La API no está disponible (HTTP ${r.status}).`)
+    throw new Error(datos?.errores?.join('\n') ?? datos?.message ?? `La solicitud falló (HTTP ${r.status}).`)
+  }
   if (datos == null) throw new Error('La API no devolvió una respuesta JSON.')
   return datos
 }
@@ -21,8 +32,7 @@ const post = (url, cuerpo) =>
 
 // Los enlaces <a href> no pueden llevar el token, así que las descargas se piden con fetch y se guardan como archivo.
 async function descargar(url, nombre) {
-  const r = await fetch(url, { headers: cabeceras() })
-  sesionVencida(r)
+  const r = await solicitar(url)
   if (!r.ok) throw new Error(`No se pudo descargar (${r.status})`)
   const enlace = document.createElement('a')
   enlace.href = URL.createObjectURL(await r.blob())
@@ -33,7 +43,7 @@ async function descargar(url, nombre) {
 
 export const api = {
   estado: () => pedir('/api/medicion'),
-  iniciar: (asignaciones, datos, nombre_sesion) => post('/api/medicion', { asignaciones, datos, nombre_sesion }),
+  iniciar: (asignaciones, nombre_sesion) => post('/api/medicion', { asignaciones, nombre_sesion }),
   detener: () => post('/api/medicion', { midiendo: false }),
   sujetos: () => pedir('/api/sujetos'),
   sensores: () => pedir('/api/sensores'),

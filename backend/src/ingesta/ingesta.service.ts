@@ -6,6 +6,7 @@ import { SesionGrabacion } from '../entities/sesiongrabacion.entity.js';
 import { Vinculacion } from '../entities/vinculacion.entity.js';
 import { MedicionService } from '../medicion/medicion.service.js';
 import { paqueteAFilas } from '../datos/mapeo.js';
+import { esPolarH10 } from '../datos/catalogo.js';
 import { normalizarMac, validarPaquete, type Paquete } from '../datos/validacion.js';
 
 const TAM_LOTE_INSERT = 1000; // 1000 filas x ~25 columnas = 25 000 parámetros < límite de 65 535 de PostgreSQL
@@ -40,7 +41,8 @@ export class IngestaService {
 
       const idVinculacion = await this.obtenerVinculacion(em, p, mac);
       if (idVinculacion == null) return { ignorado: true };
-      const filas = paqueteAFilas(p, idVinculacion);
+      const filas = paqueteAFilas(p, idVinculacion)
+        .filter((fila) => activa.datos.includes(fila.tipo_dato === 'rr' ? 'fc' : fila.tipo_dato));
       for (let i = 0; i < filas.length; i += TAM_LOTE_INSERT) {
         await em.insert(MuestreoDatos, filas.slice(i, i + TAM_LOTE_INSERT));
       }
@@ -60,12 +62,13 @@ export class IngestaService {
 
     const sensores = em.getRepository(Sensor);
     let sensor = await sensores.findOneBy({ direccion_MAC: direccion });
+    const tipo = esPolarH10(p.dispositivo) ? 'Polar H10' : sensor?.tipo ?? 'Polar Verity Sense';
     if (!sensor) {
       sensor = await sensores.save(sensores.create({
-        Nombre_dispositivo: p.dispositivo.trim(), Estado: 'conectado', direccion_MAC: direccion, tipo: 'Polar Verity Sense',
+        Nombre_dispositivo: p.dispositivo.trim(), Estado: 'conectado', direccion_MAC: direccion, tipo,
       }));
-    } else if (sensor.Estado !== 'conectado') {
-      await sensores.update({ id_sensor: sensor.id_sensor }, { Estado: 'conectado' });
+    } else if (sensor.Estado !== 'conectado' || sensor.tipo !== tipo) {
+      await sensores.update({ id_sensor: sensor.id_sensor }, { Estado: 'conectado', tipo });
     }
     const v = await vincs.save(vincs.create({
       id_sensor: sensor.id_sensor, id_sesion: p.id_sesion, fecha_vinculación: new Date(), Fecha_desvinculacion: null,

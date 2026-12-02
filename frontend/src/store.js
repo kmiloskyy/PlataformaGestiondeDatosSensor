@@ -63,7 +63,7 @@ export const puenteDisponible = computed(() => !store.errores.estado &&
   (disponibles.value.length > 0 || puente.value?.disponible === true))
 
 export const estadoPuente = computed(() => {
-  if (store.errores.estado) return 'API sin conexión'
+  if (store.errores.estado) return store.errores.estado
   if (!store.estado) return 'Consultando el puente…'
   if (disponibles.value.length) return `${disponibles.value.length} ${disponibles.value.length === 1 ? 'sensor en línea' : 'sensores en línea'}`
   return puenteDisponible.value ? 'Puente en línea' : 'Puente sin conexión'

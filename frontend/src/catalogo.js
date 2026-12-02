@@ -7,7 +7,7 @@ export const SENSORES = [
   { k: 'ppg', nombre: 'PPG (óptico)', desc: 'luz reflejada por la piel' },
   { k: 'ppi', nombre: 'PPI', desc: '⚠ tiempo entre pulsos; con PPI activo el sensor suele dejar de dar la frecuencia cardíaca' },
 ]
-export const NOMBRE = Object.fromEntries(SENSORES.map((s) => [s.k, s.nombre]))
+export const NOMBRE = { ...Object.fromEntries(SENSORES.map((s) => [s.k, s.nombre])), PMD: 'Señales avanzadas' }
 
 // Cómo se dibuja cada dato: columnas del punto [t, v1, v2, ...] que se grafican y sus colores.
 export const CONF = {

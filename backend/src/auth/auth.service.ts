@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { Repository } from 'typeorm';
@@ -21,19 +22,19 @@ function claveCoincide(clave: string, guardada: string): boolean {
   return esperado.length === real.length && timingSafeEqual(esperado, real);
 }
 
-/** Si no hay AUTH_SECRET se usa uno aleatorio por proceso: las sesiones se pierden al reiniciar el backend. */
-const SECRETO = process.env.AUTH_SECRET ?? randomBytes(32).toString('hex');
-
-const firmar = (payload: string) => createHmac('sha256', SECRETO).update(payload).digest('base64url');
-
 const tipoDe = (rol?: Rol | null): TipoRol => (rol?.tipo === 'profesor' ? 'profesor' : 'alumno');
 
 @Injectable()
 export class AuthService {
+  private readonly secreto: string;
+
   constructor(
     @InjectRepository(SujetoEstudio) private readonly sujetos: Repository<SujetoEstudio>,
     @InjectRepository(Rol) private readonly roles: Repository<Rol>,
-  ) {}
+    config: ConfigService,
+  ) {
+    this.secreto = config.get<string>('AUTH_SECRET') || randomBytes(32).toString('hex');
+  }
 
   async login(correo: string, clave: string) {
     const usuario = await this.sujetos.findOne({ where: { correo: correo.trim().toLowerCase() }, relations: { rol: true } });
@@ -95,13 +96,13 @@ export class AuthService {
 
   private emitirToken(id: number): string {
     const payload = Buffer.from(JSON.stringify({ id, exp: Date.now() + DURACION_TOKEN_MS })).toString('base64url');
-    return `${payload}.${firmar(payload)}`;
+    return `${payload}.${this.firmar(payload)}`;
   }
 
   private verificarToken(token: string | undefined): number | null {
     const [payload, firma] = (token ?? '').split('.');
     if (!payload || !firma) return null;
-    const esperada = Buffer.from(firmar(payload));
+    const esperada = Buffer.from(this.firmar(payload));
     const recibida = Buffer.from(firma);
     if (esperada.length !== recibida.length || !timingSafeEqual(esperada, recibida)) return null;
     try {
@@ -110,5 +111,9 @@ export class AuthService {
     } catch {
       return null;
     }
+  }
+
+  private firmar(payload: string): string {
+    return createHmac('sha256', this.secreto).update(payload).digest('base64url');
   }
 }

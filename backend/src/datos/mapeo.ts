@@ -2,11 +2,12 @@
  * Traduce un paquete del puente a filas de `Muestreo_datos`. Función pura.
  * Regla de oro (decisión D-02): aquí solo se reordena y se nombra lo que dijo el sensor; no se calcula nada.
  */
-import { DATOS_MUESTRAS } from './catalogo.js';
+import { DATOS_MUESTRAS, type TipoFila } from './catalogo.js';
 import type { Paquete } from './validacion.js';
 import type { MuestreoDatos } from '../entities/muestreodatos.entity.js';
 
-export type FilaNueva = Partial<Omit<MuestreoDatos, 'id_lectura' | 'vinculacion'>> & Pick<MuestreoDatos, 'id_vinculacion' | 'tipo_dato' | 'timestamp'>;
+export type FilaNueva = Partial<Omit<MuestreoDatos, 'id_lectura' | 'vinculacion' | 'tipo_dato'>> &
+  Pick<MuestreoDatos, 'id_vinculacion' | 'timestamp'> & { tipo_dato: TipoFila };
 
 export function paqueteAFilas(p: Paquete, id_vinculacion: number): FilaNueva[] {
   const filas: FilaNueva[] = [];

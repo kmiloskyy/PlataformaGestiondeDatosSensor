@@ -36,5 +36,10 @@ export function logout() {
 // Sesión vencida o rechazada por la API: se limpia y se fuerza la vuelta al login.
 export function cerrarSesion() {
   logout()
-  if (location.pathname !== '/login') location.assign('/login')
+  if (location.pathname === '/login') return
+  const consulta = new URLSearchParams({
+    redirect: `${location.pathname}${location.search}${location.hash}`,
+    motivo: 'sesion-vencida',
+  })
+  location.replace(`/login?${consulta}`)
 }

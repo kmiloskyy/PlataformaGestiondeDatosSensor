@@ -13,8 +13,14 @@ export class MedicionController {
    * Sin ?puente es la consulta de la web: solo el profesor.
    */
   @Get('medicion')
-  async estado(@Headers('authorization') authorization?: string, @Query('puente') puente?: string, @Query('direccion_mac') mac?: string, @Query('dispositivo') dispositivo?: string) {
-    if (puente) return this.medicion.estadoParaPuente(mac, dispositivo);
+  async estado(
+    @Headers('authorization') authorization?: string,
+    @Query('puente') puente?: string,
+    @Query('direccion_mac') mac?: string,
+    @Query('dispositivo') dispositivo?: string,
+    @Query('datos_disponibles') datosDisponibles?: string,
+  ) {
+    if (puente) return this.medicion.estadoParaPuente(mac, dispositivo, datosDisponibles);
     await this.auth.exigir(authorization, 'profesor');
     return this.medicion.estado();
   }

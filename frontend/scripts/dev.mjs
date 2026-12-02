@@ -3,8 +3,8 @@ import { consultarApi, urlApi } from './api-dev.mjs'
 
 const argumentosVite = process.argv.slice(2)
 const urlFrontend = 'http://localhost:5173'
-const destinoLocal = urlApi.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(urlApi.hostname)
-const estado = await consultarApi()
+const destinoLocal = urlApi.protocol === 'http:' && urlApi.pathname === '/' &&
+  ['localhost', '127.0.0.1', '[::1]'].includes(urlApi.hostname)
 
 async function frontendEnMarcha() {
   try {
@@ -16,15 +16,25 @@ async function frontendEnMarcha() {
   }
 }
 
-if (estado === 'lista' && argumentosVite.length === 0 && await frontendEnMarcha()) {
-  console.log(`PolarSense ya está en marcha en ${urlFrontend}. API en ${urlApi.origin}.`)
-} else if (estado === 'lista' || (estado === 'libre' && destinoLocal)) {
-  const iniciarApi = estado === 'libre'
-  const frontend = {
-    name: 'frontend',
-    command: iniciarApi ? 'node scripts/esperar-api.mjs && npm run dev:frontend -- {@}' : 'npm run dev:frontend -- {@}',
+async function iniciar() {
+  const estado = await consultarApi()
+  const iniciarApi = estado === 'libre' && destinoLocal
+  if (estado !== 'lista' && !iniciarApi) {
+    console.error(estado === 'otra respuesta'
+      ? `${urlApi.origin} respondió sin la ruta de salud de PolarSense. Revisa qué servicio ocupa el puerto y su versión.`
+      : `No hay una API de PolarSense disponible en ${urlApi.origin}. Revisa la dirección configurada.`)
+    process.exitCode = 1
+    return
   }
-  const comandos = [frontend]
+
+  const comandos = []
+  const viteEnMarcha = !process.env.VITE_API_URL && !process.env.PORT && argumentosVite.length === 0 && await frontendEnMarcha()
+  if (!viteEnMarcha) {
+    comandos.push({
+      name: 'frontend',
+      command: iniciarApi ? 'node scripts/esperar-api.mjs && npm run dev:frontend -- {@}' : 'npm run dev:frontend -- {@}',
+    })
+  }
   if (iniciarApi) {
     comandos.push({
       name: 'backend',
@@ -34,11 +44,14 @@ if (estado === 'lista' && argumentosVite.length === 0 && await frontendEnMarcha(
   } else {
     console.log(`Usando la API de PolarSense que ya está en ${urlApi.origin}.`)
   }
-  const { result } = concurrently(comandos, { killOthersOn: ['success', 'failure'], additionalArguments: argumentosVite })
+  if (viteEnMarcha) console.log(`El frontend de PolarSense ya está en ${urlFrontend}.`)
+  if (!comandos.length) return
+
+  const { result } = concurrently(comandos, {
+    killOthersOn: ['success', 'failure'],
+    additionalArguments: argumentosVite,
+  })
   try { await result } catch { process.exitCode = 1 }
-} else {
-  console.error(estado === 'otra respuesta'
-    ? `${urlApi.origin} respondió con otro servicio. Libera ese puerto o configura VITE_API_URL con la dirección de PolarSense.`
-    : `No se pudo comprobar la API de PolarSense en ${urlApi.origin}. Revisa esa dirección y vuelve a iniciar.`)
-  process.exitCode = 1
 }
+
+await iniciar()

@@ -28,7 +28,9 @@ async function entrar() {
   <div class="login-page">
     <form class="login-card" @submit.prevent="entrar">
       <h1 class="logo">Polar<span class="punto">Sense</span></h1>
-      <p class="sub">Inicia sesión para continuar</p>
+      <p class="sub" role="status">{{ route.query.motivo === 'sesion-vencida'
+        ? 'Tu sesión venció o dejó de ser válida. Vuelve a iniciar sesión para continuar.'
+        : 'Inicia sesión para continuar' }}</p>
 
       <label for="correo">Correo</label>
       <input id="correo" v-model="correo" type="email" autocomplete="username" placeholder="correo@ejemplo.com" required autofocus />

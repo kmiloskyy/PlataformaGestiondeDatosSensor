@@ -17,30 +17,64 @@ string baseUrl = (args.FirstOrDefault(a => a.StartsWith("http")) ?? "http://loca
 string filtro = args.FirstOrDefault(a => !a.StartsWith("http")) ?? "Polar";
 using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
 
-var emparejados = await DeviceInformation.FindAllAsync(BluetoothLEDevice.GetDeviceSelectorFromPairingState(true));
-var sensores = emparejados.Where(d => d.Name.Contains(filtro, StringComparison.OrdinalIgnoreCase)).DistinctBy(d => d.Id).ToArray();
-if (sensores.Length == 0) {
-  Console.WriteLine($"No se encontraron sensores BLE emparejados con nombre '*{filtro}*'.");
-  return;
-}
-Console.WriteLine($"Puente Polar: {sensores.Length} sensor(es) emparejado(s). Ctrl+C para salir.");
-await Task.WhenAll(sensores.Select(EscucharSensor));
+string selector = BluetoothLEDevice.GetDeviceSelectorFromPairingState(true);
+var trabajadores = new Dictionary<string, (CancellationTokenSource detener, Task tarea)>();
+Console.WriteLine($"Puente Polar: buscando sensores emparejados con nombre '*{filtro}*'. Ctrl+C para salir.");
 
-async Task EscucharSensor(DeviceInformation info) {
-  while (true) {
-    try { await Capturar(info, baseUrl, http); }
-    catch (Exception e) { Console.WriteLine($"[{info.Name}] {e.Message} Reintentando..."); }
+while (true) {
+  DeviceInformationCollection emparejados;
+  try { emparejados = await DeviceInformation.FindAllAsync(selector); }
+  catch (Exception e) {
+    Console.WriteLine($"Windows no pudo enumerar los sensores emparejados: {e.Message}. Reintentando...");
     await Task.Delay(5000);
+    continue;
+  }
+  var sensores = emparejados.Where(d => d.Name.Contains(filtro, StringComparison.OrdinalIgnoreCase))
+    .DistinctBy(d => d.Id).ToDictionary(d => d.Id);
+
+  foreach (var (id, trabajador) in trabajadores.ToArray()) {
+    if (!sensores.ContainsKey(id)) trabajador.detener.Cancel();
+    if (!trabajador.tarea.IsCompleted) continue;
+    await trabajador.tarea;
+    trabajador.detener.Dispose();
+    trabajadores.Remove(id);
+  }
+  foreach (var (id, sensor) in sensores) {
+    if (trabajadores.ContainsKey(id)) continue;
+    Console.WriteLine($"Detectado: {sensor.Name}.");
+    var detener = new CancellationTokenSource();
+    trabajadores.Add(id, (detener, EscucharSensor(sensor, detener.Token)));
+  }
+  await Task.Delay(5000);
+}
+
+async Task EscucharSensor(DeviceInformation info, CancellationToken token) {
+  try {
+    while (!token.IsCancellationRequested) {
+      try { await Capturar(info, baseUrl, http, token); }
+      catch (Exception e) {
+        if (token.IsCancellationRequested) return;
+        Console.WriteLine($"[{info.Name}] {e.Message} Reintentando...");
+      }
+      await Task.Delay(5000, token);
+    }
+  } catch (OperationCanceledException) when (token.IsCancellationRequested) {
+    // Desemparejar un sensor detiene su conexión sin interrumpir las demás.
   }
 }
 
-static async Task Capturar(DeviceInformation info, string baseUrl, HttpClient http) {
+static async Task Capturar(DeviceInformation info, string baseUrl, HttpClient http, CancellationToken cancelacionSensor) {
   const string PMD = "fb005c80-02e7-f387-1cad-8acd2d8df0c8";
+  const string FC = "0000180d-0000-1000-8000-00805f9b34fb";
+  bool esH10 = info.Name.Contains("Polar H10", StringComparison.OrdinalIgnoreCase);
+  bool esVeritySense = info.Name.Contains("Polar Sense", StringComparison.OrdinalIgnoreCase) ||
+    info.Name.Contains("Polar Verity Sense", StringComparison.OrdinalIgnoreCase);
 
   // clave de la pagina -> (tipo PMD, nombre del arreglo en el JSON)
   var PMDS = new Dictionary<string, (int tipo, string json)> {
     ["acc"] = (2, "acelerometro"), ["gyro"] = (5, "giroscopio"), ["mag"] = (6, "magnetometro"), ["ppg"] = (1, "ppg"), ["ppi"] = (3, "ppi") };
   var TIPOS = PMDS.ToDictionary(k => k.Value.tipo, k => k.Key);
+  string[] datosDisponibles = ["fc"];
 
   object lk = new();
   var pend = PMDS.Keys.ToDictionary(k => k, _ => new List<Dictionary<string, object>>());
@@ -64,14 +98,12 @@ static async Task Capturar(DeviceInformation info, string baseUrl, HttpClient ht
   string direccion = dev.BluetoothAddress.ToString("X12");
   string mac = string.Join(":", Enumerable.Range(0, 6).Select(i => direccion.Substring(i * 2, 2)));
   Console.WriteLine($"Conectando a {info.Name} ({mac})...");
-  async Task<GattDeviceService> AbrirServicio(string uuid) {
+  async Task<GattDeviceService> BuscarServicio(string uuid) {
     var resultado = await dev.GetGattServicesForUuidAsync(Guid.Parse(uuid), BluetoothCacheMode.Uncached);
     if (resultado.Status != GattCommunicationStatus.Success)
       throw new IOException($"servicio {uuid}: {resultado.Status}");
-    var servicio = resultado.Services.FirstOrDefault();
-    if (servicio == null) throw new IOException($"servicio {uuid} no encontrado");
     foreach (var adicional in resultado.Services.Skip(1)) adicional.Dispose();
-    return servicio;
+    return resultado.Services.FirstOrDefault();
   }
 
   static GattCharacteristic BuscarCaracteristica(GattCharacteristicsResult resultado, string uuid) {
@@ -84,7 +116,7 @@ static async Task Capturar(DeviceInformation info, string baseUrl, HttpClient ht
 
   using var enlace = await GattSession.FromDeviceIdAsync(dev.BluetoothDeviceId);
   if (enlace?.CanMaintainConnection == true) enlace.MaintainConnection = true;
-  using var servicioFc = await AbrirServicio("0000180d-0000-1000-8000-00805f9b34fb");
+  using var servicioFc = await BuscarServicio(FC) ?? throw new IOException("No se encontró el servicio de frecuencia cardíaca.");
   var fc = await servicioFc.GetCharacteristicsForUuidAsync(Guid.Parse("00002a37-0000-1000-8000-00805f9b34fb"), BluetoothCacheMode.Uncached);
   var hrChr = BuscarCaracteristica(fc, "00002a37-0000-1000-8000-00805f9b34fb");
   GattDeviceService servicioPmd = null;
@@ -279,7 +311,7 @@ static async Task Capturar(DeviceInformation info, string baseUrl, HttpClient ht
 
   var erroresFlujos = new Dictionary<string, string>();
   long proximaRevisionPmd = 0;
-  using var detenerEnvio = new CancellationTokenSource();
+  using var detenerEnvio = CancellationTokenSource.CreateLinkedTokenSource(cancelacionSensor);
   var token = detenerEnvio.Token;
 
   async Task Informar() {
@@ -311,15 +343,32 @@ static async Task Capturar(DeviceInformation info, string baseUrl, HttpClient ht
     if (ctrl == null) {
       GattDeviceService candidato = null;
       try {
-        candidato = await AbrirServicio(PMD);
+        candidato = await BuscarServicio(PMD);
+        if (candidato == null) {
+          ReportarError("PMD", esH10
+            ? "El acelerómetro no está disponible. Comprueba si hay una actualización del H10 en Polar Flow y vuelve a emparejarlo en Windows. Puedes seguir grabando frecuencia cardíaca e intervalos RR."
+            : "Windows no encontró el servicio de señales avanzadas. El puente seguirá reintentando.");
+          proximaRevisionPmd = Environment.TickCount64 + 5000;
+          return;
+        }
         // Las dos características se obtienen de la misma instancia del servicio.
         var caracteristicas = await candidato.GetCharacteristicsAsync(BluetoothCacheMode.Uncached);
         var control = BuscarCaracteristica(caracteristicas, "fb005c81-02e7-f387-1cad-8acd2d8df0c8");
         var lecturas = BuscarCaracteristica(caracteristicas, "fb005c82-02e7-f387-1cad-8acd2d8df0c8");
-        var respuesta = await control.WriteClientCharacteristicConfigurationDescriptorAsync(GattClientCharacteristicConfigurationDescriptorValue.Indicate);
+        var modoControl = control.CharacteristicProperties.HasFlag(GattCharacteristicProperties.Indicate)
+          ? GattClientCharacteristicConfigurationDescriptorValue.Indicate
+          : GattClientCharacteristicConfigurationDescriptorValue.Notify;
+        var respuesta = await control.WriteClientCharacteristicConfigurationDescriptorAsync(modoControl);
         if (respuesta != GattCommunicationStatus.Success) throw new IOException($"canal de control: {respuesta}");
         var notificaciones = await lecturas.WriteClientCharacteristicConfigurationDescriptorAsync(GattClientCharacteristicConfigurationDescriptorValue.Notify);
         if (notificaciones != GattCommunicationStatus.Success) throw new IOException($"canal de datos: {notificaciones}");
+        var lectura = await control.ReadValueAsync(BluetoothCacheMode.Uncached);
+        byte[] funciones = lectura.Status == GattCommunicationStatus.Success ? Leer(lectura.Value) : [];
+        // PMD devuelve 0x0F seguido de una máscara con un bit por tipo de medición.
+        int mascara = funciones.Length >= 2 && funciones[0] == 0x0F ? funciones[1] :
+          esH10 ? 1 << PMDS["acc"].tipo : esVeritySense ? PMDS.Values.Sum(pmd => 1 << pmd.tipo) : 0;
+        datosDisponibles = PMDS.Where(pmd => (!esH10 || pmd.Key == "acc") && (mascara & (1 << pmd.Value.tipo)) != 0)
+          .Select(pmd => pmd.Key).Prepend("fc").ToArray();
         control.ValueChanged += RecibirControl;
         lecturas.ValueChanged += RecibirPmd;
         ctrl = control;
@@ -338,6 +387,10 @@ static async Task Capturar(DeviceInformation info, string baseUrl, HttpClient ht
     if (ctrl != null && sesionId != null) {
       foreach (var clave in seleccion.Where(PMDS.ContainsKey)) {
         if (activos.Contains(clave)) continue;
+        if (!datosDisponibles.Contains(clave)) {
+          ReportarError(clave, "Esta señal no está disponible en el sensor.");
+          continue;
+        }
         try {
           await IniciarFlujo(clave);
           lock (lk) erroresFlujos.Remove(clave);
@@ -356,14 +409,19 @@ static async Task Capturar(DeviceInformation info, string baseUrl, HttpClient ht
       anteriores = activos.ToArray();
       activos.Clear(); offsetMs = null; prevNs.Clear(); avisados.Clear();
       foreach (var clave in PMDS.Keys) erroresFlujos.Remove(clave);
-      seleccion = sensores;
+      seleccion = esH10 ? sensores.Where(clave => clave is "fc" or "acc").ToArray() : sensores;
       sesionId = sid;
+    }
+    if (esH10) {
+      foreach (var clave in sensores.Where(clave => PMDS.ContainsKey(clave) && clave != "acc")) {
+        ReportarError(clave, "Señal incompatible con el Polar H10.");
+      }
     }
     foreach (var c in anteriores) { try { await Cmd(new byte[] { 0x03, (byte)PMDS[c].tipo }); } catch { } }
     if (sid != null) {
       Console.WriteLine($"[{info.Name}] Sesión {sid} iniciada: {string.Join(", ", sensores)}");
       lock (lk) midiendo = true;
-      if (ctrl != null) proximaRevisionPmd = 0;
+      proximaRevisionPmd = 0;
     } else Console.WriteLine($"[{info.Name}] Medición detenida");
     await Informar();
   }
@@ -426,10 +484,11 @@ static async Task Capturar(DeviceInformation info, string baseUrl, HttpClient ht
   string consulta = baseUrl + "/api/medicion?puente=1&direccion_mac=" + Uri.EscapeDataString(mac) +
     "&dispositivo=" + Uri.EscapeDataString(info.Name);
   try {
-    while (true) {
+    while (!token.IsCancellationRequested) {
       if (dev.ConnectionStatus == BluetoothConnectionStatus.Disconnected) throw new IOException("Se perdió la conexión Bluetooth.");
       try {
-        using var json = JsonDocument.Parse(await http.GetStringAsync(consulta));
+        string capacidades = Uri.EscapeDataString(string.Join(',', datosDisponibles));
+        using var json = JsonDocument.Parse(await http.GetStringAsync(consulta + "&datos_disponibles=" + capacidades, token));
         var estado = json.RootElement;
         // Un servidor anterior responde con la sesión global. Solo una MAC explícita habilita la captura.
         string sid = estado.GetProperty("midiendo").GetBoolean() &&
@@ -440,9 +499,9 @@ static async Task Capturar(DeviceInformation info, string baseUrl, HttpClient ht
           await Reconciliar(sid, datos);
         }
       } catch (HttpRequestException e) { Console.WriteLine($"[{info.Name}] Sin conexión con la API: {e.Message}"); }
-      catch (TaskCanceledException) { Console.WriteLine($"[{info.Name}] La API no respondió a tiempo."); }
+      catch (TaskCanceledException) when (!token.IsCancellationRequested) { Console.WriteLine($"[{info.Name}] La API no respondió a tiempo."); }
       await RevisarPmd();
-      await Task.Delay(1000);
+      await Task.Delay(1000, token);
     }
   } finally {
     detenerEnvio.Cancel();

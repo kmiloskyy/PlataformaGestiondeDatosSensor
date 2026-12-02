@@ -58,14 +58,32 @@ export interface AsignacionSensor {
   direccion_mac: string;
   id_sujeto: number;
   ubicacion: string | null;
+  datos: ClaveDato[];
 }
 
-export function validarAsignaciones(asignaciones: unknown): { errores: string[]; valor: AsignacionSensor[] } {
+function validarDatos(entrada: unknown, errores: string[], prefijo = ''): ClaveDato[] {
+  const datos = Array.isArray(entrada) ? entrada : [];
+  if (!datos.length) errores.push(prefijo + 'elige al menos un dato para medir (datos)');
+  if (!datos.every(esClave)) errores.push(prefijo + 'datos válidos: ' + CLAVES.join(', '));
+  return CLAVES.filter((c) => datos.includes(c));
+}
+
+export function validarNombreSesion(nombre: unknown, errores: string[]): string | undefined {
+  if (nombre == null) return;
+  if (typeof nombre !== 'string' || nombre.length > 120) {
+    errores.push('nombre_sesion debe ser texto de hasta 120 caracteres');
+    return;
+  }
+  return nombre.trim() || undefined;
+}
+
+export function validarAsignaciones(asignaciones: unknown, datosComunes: unknown): { errores: string[]; valor: AsignacionSensor[] } {
   if (!Array.isArray(asignaciones) || asignaciones.length === 0) {
     return { errores: ['selecciona al menos un sensor para grabar'], valor: [] };
   }
   const errores: string[] = [];
   const valor: AsignacionSensor[] = [];
+  const datosPorDefecto = datosComunes === undefined ? undefined : validarDatos(datosComunes, errores);
   const vistas = new Set<string>();
   for (const [i, asignacion] of asignaciones.entries()) {
     const mac = normalizarMac(asignacion?.direccion_mac);
@@ -78,7 +96,10 @@ export function validarAsignaciones(asignaciones: unknown): { errores: string[];
       errores.push(`el sensor ${mac} está asignado más de una vez`);
     } else {
       vistas.add(mac);
-      valor.push({ direccion_mac: mac, id_sujeto: id, ubicacion: ubicacion?.trim() || null });
+      const datos = asignacion.datos === undefined && datosPorDefecto !== undefined
+        ? datosPorDefecto
+        : validarDatos(asignacion.datos, errores, `sensor ${mac}: `);
+      valor.push({ direccion_mac: mac, id_sujeto: id, ubicacion: ubicacion?.trim() || null, datos });
     }
   }
   return { errores, valor };
@@ -88,13 +109,11 @@ export function validarInicio(b: unknown): { errores: string[]; valor?: InicioSe
   if (!esObjeto(b)) return { errores: ['cuerpo vacío o no es JSON'] };
   const errores: string[] = [];
   if (!Number.isInteger(b.id_sujeto)) errores.push('id_sujeto requerido (entero)');
-  const datos = Array.isArray(b.datos) ? [...new Set(b.datos)] : [];
-  if (!datos.length) errores.push('elige al menos un dato para medir (datos)');
-  if (!datos.every(esClave)) errores.push('datos válidos: ' + CLAVES.join(', '));
-  if (b.nombre_sesion != null && (typeof b.nombre_sesion !== 'string' || b.nombre_sesion.length > 120)) errores.push('nombre_sesion debe ser texto de hasta 120 caracteres');
+  const datos = validarDatos(b.datos, errores);
+  const nombre_sesion = validarNombreSesion(b.nombre_sesion, errores);
   if (errores.length) return { errores };
   return {
     errores,
-    valor: { id_sujeto: b.id_sujeto as number, datos: CLAVES.filter((c) => datos.includes(c)), nombre_sesion: (b.nombre_sesion as string | undefined)?.trim() || undefined },
+    valor: { id_sujeto: b.id_sujeto as number, datos, nombre_sesion },
   };
 }

@@ -27,7 +27,7 @@ async function entrar() {
 <template>
   <div class="login-page">
     <form class="login-card" @submit.prevent="entrar">
-      <h1 class="logo">Polar<span class="punto">Sense</span></h1>
+      <h1 class="logo">Perseo</h1>
       <p class="sub" role="status">{{ route.query.motivo === 'sesion-vencida'
         ? 'Tu sesión venció o dejó de ser válida. Vuelve a iniciar sesión para continuar.'
         : 'Inicia sesión para continuar' }}</p>
@@ -66,7 +66,6 @@ async function entrar() {
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
 .logo { font-size: 1.8rem; font-weight: 800; color: #1a1a2e; text-align: center; }
-.logo .punto { color: #e94560; }
 .sub { text-align: center; color: #64748b; font-size: 0.9rem; margin-bottom: 0.8rem; }
 label { font-size: 0.82rem; font-weight: 600; color: #334155; margin-top: 0.4rem; }
 input {

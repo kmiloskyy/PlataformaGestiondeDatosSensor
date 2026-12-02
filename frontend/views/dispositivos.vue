@@ -25,7 +25,7 @@ const fecha = (valor) => valor ? new Date(valor).toLocaleString() : '—'
         <p class="estado" :class="{ ok: puenteDisponible, err: store.errores.estado }">{{ estadoPuente }}</p>
         <p v-if="store.errores.sujetos" class="estado err" role="alert">No se pudieron consultar los sujetos.</p>
         <p v-else-if="store.sujetos?.length === 0" class="estado">No hay sujetos de estudio registrados.</p>
-        <p v-if="!puentes.length" class="estado">Enciende y empareja los Polar en Windows y abre Puente Polar.</p>
+        <p v-if="!puentes.length" class="estado">Enciende y empareja los Polar en Windows y ejecuta el puente Bluetooth de Perseo.</p>
         <p v-else-if="store.estado?.midiendo" class="estado">Detén la grabación para cambiar las asignaciones.</p>
         <div v-if="puentes.length" class="tabla-scroll">
           <table class="asignaciones">

@@ -13,7 +13,7 @@ function salir() {
 <template>
   <aside class="sidebar">
     <div class="sidebar-header">
-      <h2 class="logo">Polar<span class="punto">Sense</span></h2>
+      <h2 class="logo">Perseo</h2>
       <span class="tag-plataforma">Plataforma de Monitoreo</span>
     </div>
     
@@ -35,7 +35,7 @@ function salir() {
         <span class="icono"></span> Sensores
       </RouterLink>
       <RouterLink v-if="esProfesor" to="/puente" class="nav-link">
-        <span class="icono"></span> Puente Polar
+        <span class="icono"></span> Puente Bluetooth
       </RouterLink>
     </nav>
 
@@ -81,9 +81,6 @@ function salir() {
   color: #fff;
   margin: 0;
   letter-spacing: -0.5px;
-}
-.logo .punto {
-  color: #e94560;
 }
 
 .tag-plataforma {

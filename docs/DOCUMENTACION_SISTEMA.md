@@ -1,4 +1,4 @@
-# Documentación del sistema: recolección de datos crudos del sensor Polar Verity Sense
+# Documentación de Perseo · Recolección de datos crudos del sensor Polar Verity Sense
 
 > Documento pensado para **explicar el sistema paso a paso**: qué se construyó, en qué orden, qué decisión se tomó en cada punto y por qué.
 > Cada decisión tiene un código (D-01, D-02…) que también aparece en comentarios del código fuente.
@@ -291,7 +291,7 @@ Ejemplo (una sesión de 1 segundo con acelerómetro y FC):
 | `components/GraficoSerie.vue` | Un gráfico (Chart.js) de un dato |
 | `components/TablaSesiones.vue` | Sesiones con enlaces a gráfico, JSON y CSV por dato |
 
-**Grabación en vivo** inicia y detiene el conjunto de sensores y permite revisar las señales de cada uno. **Sensores** permite asignar el sujeto y la ubicación de los Polar detectados. **Sesiones y reportes** consulta y exporta cada grabación. **Puente Polar** muestra las conexiones Bluetooth y los errores por sensor.
+**Grabación en vivo** inicia y detiene el conjunto de sensores y permite revisar las señales de cada uno. **Sensores** permite asignar el sujeto y la ubicación de los Polar detectados. **Sesiones y reportes** consulta y exporta cada grabación. **Puente Bluetooth** muestra las conexiones Bluetooth y los errores por sensor.
 
 **Decisiones:**
 * **D-12 — Sondeo (*polling*) en vez de WebSockets:** la pantalla consulta el estado y las lecturas en vivo aproximadamente cada segundo.
@@ -390,7 +390,7 @@ Ejemplo (una sesión de 1 segundo con acelerómetro y FC):
 
 **¿Por qué la frecuencia cardíaca a veces es 0?** Es lo que informa el sensor cuando no tiene lectura (contacto flojo o mientras corre el análisis PPI). Se guarda tal cual y no se dibuja.
 
-**¿Se puede agregar otro Polar?** Empareja el dispositivo en Windows, reinicia Puente Polar y asígnalo en **Sensores**.
+**¿Se puede agregar otro Polar?** Empareja el dispositivo en Windows, reinicia el puente Bluetooth y asígnalo en **Sensores**.
 
 ---
 

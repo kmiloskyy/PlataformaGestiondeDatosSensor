@@ -9,14 +9,14 @@ const conSesion = (mac) => sesionesActivas.value.some((s) => s.direccion_mac ===
 <template>
   <div class="medicion-view">
     <header class="pagina-encabezado">
-      <h1>Puente Polar</h1>
+      <h1>Puente Bluetooth</h1>
       <p>Consulta la conexión Bluetooth y las señales activas de cada dispositivo.</p>
     </header>
     <div class="medicion-grid">
       <section class="card">
         <h2>Estado del puente</h2>
         <p class="estado" :class="{ ok: puenteDisponible, err: store.errores.estado }">{{ estadoPuente }}</p>
-        <p v-if="!puentes.length && puente?.disponible" class="estado warn">Actualiza el ejecutable de Puente Polar para asignar sensores por MAC.</p>
+        <p v-if="!puentes.length && puente?.disponible" class="estado warn">Actualiza el ejecutable del puente Bluetooth para asignar sensores por MAC.</p>
         <div v-for="sensor in puentes" :key="sensor.direccion_mac" class="estado-sensor">
           <h3>{{ sensor.dispositivo || 'Polar' }} · {{ sensor.direccion_mac }}</h3>
           <p v-if="store.errores.estado" class="estado warn">Conexión sin confirmar</p>
@@ -34,7 +34,7 @@ const conSesion = (mac) => sesionesActivas.value.some((s) => s.direccion_mac ===
         <h2>Conectar los sensores</h2>
         <ol class="pasos-puente">
           <li>Enciende y empareja todos los Polar por Bluetooth en Windows.</li>
-          <li>Ejecuta una instancia de la versión multisensor de Puente Polar.</li>
+          <li>Ejecuta el puente Bluetooth de Perseo.</li>
           <li>En <RouterLink to="/dispositivos">Sensores</RouterLink>, asigna a cada Polar un sujeto y su ubicación.</li>
         </ol>
         <RouterLink to="/grabacion">Ir a Grabación en vivo</RouterLink>

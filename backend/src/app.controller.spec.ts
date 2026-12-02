@@ -4,7 +4,7 @@ import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 
 describe('AppController', () => {
-  it('identifica la API de PolarSense sin escribir en la base', async () => {
+  it('identifica la API de Perseo sin escribir en la base', async () => {
     const testDatabase = vi.fn();
     const app = await Test.createTestingModule({
       controllers: [AppController],
@@ -12,7 +12,7 @@ describe('AppController', () => {
     }).compile();
     const controller = app.get(AppController);
 
-    expect(controller.salud()).toEqual({ servicio: 'PolarSense', estado: 'ok' });
+    expect(controller.salud()).toEqual({ servicio: 'Perseo', estado: 'ok' });
     expect(testDatabase).not.toHaveBeenCalled();
   });
 });

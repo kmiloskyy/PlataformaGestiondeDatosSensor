@@ -10,7 +10,7 @@ async function frontendEnMarcha() {
   try {
     const respuesta = await fetch(urlFrontend, { signal: AbortSignal.timeout(1000), redirect: 'manual' })
     const html = respuesta.ok ? await respuesta.text() : ''
-    return html.includes('<title>PolarSense · Plataforma de monitoreo</title>') && /src="\/src\/main\.js(?:\?[^"]*)?"/.test(html)
+    return html.includes('<title>Perseo · Plataforma de monitoreo</title>') && /src="\/src\/main\.js(?:\?[^"]*)?"/.test(html)
   } catch {
     return false
   }
@@ -21,8 +21,8 @@ async function iniciar() {
   const iniciarApi = estado === 'libre' && destinoLocal
   if (estado !== 'lista' && !iniciarApi) {
     console.error(estado === 'otra respuesta'
-      ? `${urlApi.origin} respondió sin la ruta de salud de PolarSense. Revisa qué servicio ocupa el puerto y su versión.`
-      : `No hay una API de PolarSense disponible en ${urlApi.origin}. Revisa la dirección configurada.`)
+      ? `${urlApi.origin} respondió sin la ruta de salud de Perseo. Revisa qué servicio ocupa el puerto y su versión.`
+      : `No hay una API de Perseo disponible en ${urlApi.origin}. Revisa la dirección configurada.`)
     process.exitCode = 1
     return
   }
@@ -42,9 +42,9 @@ async function iniciar() {
       env: { PORT: urlApi.port || '80' },
     })
   } else {
-    console.log(`Usando la API de PolarSense que ya está en ${urlApi.origin}.`)
+    console.log(`Usando la API de Perseo que ya está en ${urlApi.origin}.`)
   }
-  if (viteEnMarcha) console.log(`El frontend de PolarSense ya está en ${urlFrontend}.`)
+  if (viteEnMarcha) console.log(`El frontend de Perseo ya está en ${urlFrontend}.`)
   if (!comandos.length) return
 
   const { result } = concurrently(comandos, {

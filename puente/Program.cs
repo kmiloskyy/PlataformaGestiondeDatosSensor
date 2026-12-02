@@ -19,7 +19,7 @@ using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
 
 string selector = BluetoothLEDevice.GetDeviceSelectorFromPairingState(true);
 var trabajadores = new Dictionary<string, (CancellationTokenSource detener, Task tarea)>();
-Console.WriteLine($"Puente Polar: buscando sensores emparejados con nombre '*{filtro}*'. Ctrl+C para salir.");
+Console.WriteLine($"Puente Bluetooth de Perseo. Buscando sensores emparejados con nombre '*{filtro}*'. Ctrl+C para salir.");
 
 while (true) {
   DeviceInformationCollection emparejados;

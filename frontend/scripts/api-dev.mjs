@@ -18,5 +18,5 @@ export async function consultarApi() {
     return 'otra respuesta'
   }
   const salud = await respuesta.json().catch(() => null)
-  return salud?.servicio === 'PolarSense' && salud.estado === 'ok' ? 'lista' : 'otra respuesta'
+  return salud?.servicio === 'Perseo' && salud.estado === 'ok' ? 'lista' : 'otra respuesta'
 }

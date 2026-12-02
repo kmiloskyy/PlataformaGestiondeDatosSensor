@@ -7,7 +7,7 @@ export class AppController {
 
   @Get('salud')
   salud() {
-    return { servicio: 'PolarSense', estado: 'ok' };
+    return { servicio: 'Perseo', estado: 'ok' };
   }
 
   @Get('test-db')

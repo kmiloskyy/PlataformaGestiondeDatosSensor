@@ -3,7 +3,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { api } from '../api.js'
 import { CONF, NOMBRE, SENSORES, hora } from '../catalogo.js'
-import GraficoSerie from './GraficoSerie.vue'
+import VistaSenal from './VistaSenal.vue'
 
 const props = defineProps({
   sesiones: { type: Array, required: true },
@@ -13,6 +13,7 @@ const props = defineProps({
 
 const segundos = ref(60)
 const senal = ref('')
+const modo = defineModel('modo', { type: String, required: true })
 const resultados = shallowRef({})
 const rango = shallowRef(null)
 const disponibles = computed(() => SENSORES.filter(({ k }) =>
@@ -87,6 +88,11 @@ watch([
           <option value="">Todas</option>
           <option v-for="opcion in disponibles" :key="opcion.k" :value="opcion.k">{{ opcion.nombre }}</option>
         </select>
+        <label for="modo-graficos">Visualización</label>
+        <select id="modo-graficos" v-model="modo">
+          <option value="lineas">Líneas</option>
+          <option value="numeros">Números</option>
+        </select>
       </div>
       <div class="rango-graficos">
         <p v-if="rango" class="estado">{{ hora(rango.desde) }} – {{ hora(rango.hasta) }}</p>
@@ -111,12 +117,13 @@ watch([
         <p v-else-if="!claves(sesion).length" class="estado">La sesión no incluye señales para esta selección.</p>
         <template v-else>
           <div v-for="clave in claves(sesion)" :key="clave" class="senal-grafico">
-            <GraficoSerie
+            <VistaSenal
               v-if="resultados[sesion.id_sesion].series[clave]?.length"
               :clave="clave"
               :puntos="resultados[sesion.id_sesion].series[clave]"
               :desde="rango.desde"
               :hasta="rango.hasta"
+              :modo="modo"
             />
             <p v-else class="estado">{{ NOMBRE[clave] }} · Sin lecturas en este tramo.</p>
           </div>

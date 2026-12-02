@@ -122,8 +122,10 @@ export class ConsultasService {
       const out = cols.map((_, i) => `x.c${i}`).join(', ');
       const filas: Record<string, number | null>[] = await this.ds.query(
         `SELECT (extract(epoch from x.ts) * 1000)::float8 AS t, ${out} FROM (
-           SELECT m.timestamp AS ts, ${sel}, ROW_NUMBER() OVER (ORDER BY m.timestamp, m.id_lectura) AS rn ${base}) x
-         WHERE (x.rn - 1) % $5::bigint = 0 ORDER BY x.ts`, [id, k, desde, hasta, paso]);
+           SELECT m.timestamp AS ts, ${sel}, ROW_NUMBER() OVER ventana AS rn,
+             LEAD(m.id_lectura) OVER ventana AS siguiente ${base}
+           WINDOW ventana AS (ORDER BY m.timestamp, m.id_lectura)) x
+         WHERE (x.rn - 1) % $5::bigint = 0 OR x.siguiente IS NULL ORDER BY x.rn`, [id, k, desde, hasta, paso]);
       series[k] = filas.map((f) => [f.t, ...cols.map((_, i) => f[`c${i}`])]);
     }
     return { id_sesion: s.id_sesion, fecha_inicio: s.fecha_inicio, fecha_fin: s.fecha_fin, ahora: new Date(), datos, desde, hasta, series };

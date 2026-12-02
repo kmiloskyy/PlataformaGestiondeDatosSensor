@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api } from '../api.js'
 import { CONF, NOMBRE, hora } from '../catalogo.js'
-import GraficoSerie from './GraficoSerie.vue'
+import VistaSenal from './VistaSenal.vue'
 
 const props = defineProps({
   sesion: { type: Object, default: null },
@@ -11,6 +11,7 @@ const props = defineProps({
 })
 
 const ventana = ref(props.enVivo ? 60 : 0)
+const modo = ref('lineas')
 const posicion = ref(0)
 const resultado = ref(null)
 const error = ref('')
@@ -107,6 +108,11 @@ onBeforeUnmount(() => {
           <option :value="300">5 minutos</option>
           <option :value="0">Toda la sesión</option>
         </select>
+        <label for="modo-sesion">Visualización</label>
+        <select id="modo-sesion" v-model="modo">
+          <option value="lineas">Líneas</option>
+          <option value="numeros">Números</option>
+        </select>
         <button v-if="!enVivo && !sesion.fecha_fin" type="button" class="secundario" @click="cargar">Actualizar</button>
         <span v-if="resultado">{{ hora(resultado.desde) }} – {{ hora(resultado.hasta) }}</span>
       </div>
@@ -117,14 +123,15 @@ onBeforeUnmount(() => {
       <p v-if="error" class="estado err" role="alert">No se pudieron cargar las series. {{ error }}</p>
       <p v-else-if="!resultado" class="estado">Cargando las señales…</p>
       <div v-else>
-        <p v-if="sinMuestras.length" class="estado warn">Sin lecturas para graficar en este tramo · {{ sinMuestras.map((clave) => NOMBRE[clave]).join(', ') }}</p>
-        <GraficoSerie
+        <p v-if="sinMuestras.length" class="estado warn">Sin lecturas en este tramo · {{ sinMuestras.map((clave) => NOMBRE[clave]).join(', ') }}</p>
+        <VistaSenal
           v-for="clave in claves.filter((k) => resultado.series[k]?.length)"
           :key="sesion.id_sesion + clave"
           :clave="clave"
           :puntos="resultado.series[clave]"
           :desde="resultado.desde"
           :hasta="resultado.hasta"
+          :modo="modo"
         />
       </div>
       <p v-for="(mensaje, clave) in erroresSensor" :key="clave" class="estado err">{{ NOMBRE[clave] ?? clave }} · {{ mensaje }}</p>

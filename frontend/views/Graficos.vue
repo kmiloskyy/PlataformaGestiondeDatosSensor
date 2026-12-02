@@ -6,6 +6,7 @@ import { api } from '../src/api.js'
 import { puentes, sesionesActivas, store } from '../src/store.js'
 
 const ultimas = ref(null)
+const modo = ref('lineas')
 const errorHistorial = ref(false)
 const enVivo = computed(() => sesionesActivas.value.length > 0)
 const sinConexion = computed(() => Boolean(store.errores.estado))
@@ -44,7 +45,7 @@ watch([() => store.estado?.midiendo, sinConexion], async ([midiendo, desconectad
       <p class="estado err" role="alert">No se pudo cargar la última grabación.</p>
       <RouterLink to="/sesiones">Ir a Sesiones y reportes</RouterLink>
     </div>
-    <Graficos v-else-if="sesiones.length" :sesiones="sesiones" :en-vivo="enVivo" :dispositivos="dispositivos" />
+    <Graficos v-else-if="sesiones.length" v-model:modo="modo" :sesiones="sesiones" :en-vivo="enVivo" :dispositivos="dispositivos" />
     <div v-else class="card">
       <p v-if="!store.estado || ultimas === null" class="estado">Consultando grabaciones…</p>
       <template v-else>

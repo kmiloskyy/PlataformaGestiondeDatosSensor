@@ -11,12 +11,12 @@ export const NOMBRE = { ...Object.fromEntries(SENSORES.map((s) => [s.k, s.nombre
 
 // Cómo se dibuja cada dato: columnas del punto [t, v1, v2, ...] que se grafican y sus colores.
 export const CONF = {
-  fc: { titulo: 'Frecuencia cardíaca (lpm)', series: [['FC', '#34d399']], puntos: true },
-  acc: { titulo: 'Acelerómetro (mG · 1000 mG = 1 g)', series: [['X', '#f87171'], ['Y', '#fbbf24'], ['Z', '#38bdf8']] },
-  gyro: { titulo: 'Giroscopio (°/s)', series: [['X', '#f87171'], ['Y', '#fbbf24'], ['Z', '#38bdf8']] },
-  mag: { titulo: 'Magnetómetro (gauss)', series: [['X', '#f87171'], ['Y', '#fbbf24'], ['Z', '#38bdf8']] },
-  ppg: { titulo: 'PPG (luz reflejada, cuentas del sensor)', series: [['PPG 0', '#34d399'], ['PPG 1', '#f87171'], ['PPG 2', '#38bdf8'], ['Ambiente', '#94a3b8']] },
-  ppi: { titulo: 'PPI (ms entre pulsos)', series: [['Intervalo', '#fbbf24']], puntos: true },
+  fc: { titulo: 'Frecuencia cardíaca (lpm)', unidad: 'lpm', series: [['FC', '#34d399']], puntos: true },
+  acc: { titulo: 'Acelerómetro (mG · 1000 mG = 1 g)', unidad: 'mG', series: [['X', '#f87171'], ['Y', '#fbbf24'], ['Z', '#38bdf8']] },
+  gyro: { titulo: 'Giroscopio (°/s)', unidad: '°/s', series: [['X', '#f87171'], ['Y', '#fbbf24'], ['Z', '#38bdf8']] },
+  mag: { titulo: 'Magnetómetro (gauss)', unidad: 'gauss', series: [['X', '#f87171'], ['Y', '#fbbf24'], ['Z', '#38bdf8']] },
+  ppg: { titulo: 'PPG (luz reflejada, cuentas del sensor)', unidad: 'cuentas', series: [['PPG 0', '#34d399'], ['PPG 1', '#f87171'], ['PPG 2', '#38bdf8'], ['Ambiente', '#94a3b8']] },
+  ppi: { titulo: 'PPI (ms entre pulsos)', unidad: 'ms', series: [['Intervalo', '#fbbf24']], puntos: true },
 }
 
 // Explica los bytes crudos del paquete estándar "Heart Rate Measurement" (Bluetooth SIG, 0x2A37).

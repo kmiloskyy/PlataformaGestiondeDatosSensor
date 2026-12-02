@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "concurrently --kill-others --names frontend,backend --passthrough-arguments \"npm:dev:frontend -- {@}\" \"npm --prefix ../backend run start:dev\" --",
+    "dev": "node scripts/dev.mjs",
     "dev:frontend": "vite",
     "build": "vite build",
     "preview": "vite preview"

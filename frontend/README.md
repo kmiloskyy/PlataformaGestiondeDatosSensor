@@ -39,7 +39,9 @@ Con PostgreSQL en marcha, inicia Vite y NestJS en una sola terminal:
 npm run dev
 ```
 
-Vite muestra la URL de la web en la terminal. Presiona Ctrl+C para detener ambos procesos. Si ya tienes una API en ejecución, usa `npm run dev:frontend`.
+También puedes ejecutar `npm run dev` desde la raíz del proyecto. Si usas un panel de scripts npm del editor, selecciona el `dev` del `package.json` de la raíz.
+
+Si NestJS ya está funcionando, `npm run dev` reutiliza esa API. Si también está abierta la web en `http://localhost:5173`, el comando muestra su dirección. En un arranque nuevo, espera a que responda la API antes de abrir Vite. Ctrl+C detiene los procesos iniciados por el comando.
 
 ### Compile and Minify for Production
 

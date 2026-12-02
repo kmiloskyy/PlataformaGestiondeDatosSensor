@@ -37,11 +37,11 @@ export const api = {
   detener: () => post('/api/medicion', { midiendo: false }),
   sujetos: () => pedir('/api/sujetos'),
   sensores: () => pedir('/api/sensores'),
-  sesiones: () => pedir('/api/sesiones'),
+  sesiones: (signal) => pedir('/api/sesiones', { signal }),
   ultimo: (id) => pedir(`/api/ultimo?id_sesion=${id}`),
   lecturasActivas: () => pedir('/api/lecturas-activas'),
-  series: (id, desde, hasta, max = 1500) =>
-    pedir(`/api/sesiones/${id}/series?desde=${new Date(desde).toISOString()}&hasta=${new Date(hasta).toISOString()}&max=${max}`),
+  series: (id, desde, hasta, max = 1500, signal) =>
+    pedir(`/api/sesiones/${id}/series?desde=${new Date(desde).toISOString()}&hasta=${new Date(hasta).toISOString()}&max=${max}`, { signal }),
   descargarJson: (id) => descargar(`/api/sesiones/${id}?descargar=1`, `sesion-${id}.json`),
   descargarCsv: (id, dato) => descargar(`/api/sesiones/${id}/csv/${dato}`, `sesion-${id}-${dato}.csv`),
 }

@@ -153,13 +153,23 @@ static async Task Capturar(DeviceInformation info, string baseUrl, HttpClient ht
     }
   }
 
+  static void ComprobarRespuestaPmd(byte[] respuesta, string accion, int longitudMinima = 4) {
+    const byte SensorEnCargador = 13; // ERROR_DEVICE_IN_CHARGER en el SDK de Polar
+    if (respuesta.Length >= 4 && respuesta[3] == SensorEnCargador)
+      throw new InvalidOperationException("El Polar detecta el cargador (código 13). Retíralo del adaptador USB y vuelve a encenderlo.");
+    if (respuesta.Length >= 4 && respuesta[3] != 0)
+      throw new InvalidOperationException($"El Polar rechazó {accion} (código {respuesta[3]}).");
+    if (respuesta.Length < longitudMinima)
+      throw new IOException($"Respuesta incompleta del Polar al intentar {accion}.");
+  }
+
   async Task IniciarFlujo(string clave) {
     int t = PMDS[clave].tipo;
     var cmd = new List<byte> { 0x02, (byte)t };
     double fs = 52;
     if (t != 3) {                                                          // PPI no tiene ajustes
       var r = await Cmd(new byte[] { 0x01, (byte)t });
-      if (r.Length < 5 || r[3] != 0) throw new Exception($"este sensor no ofrece este dato (codigo {(r.Length > 3 ? r[3] : -1)})");
+      ComprobarRespuestaPmd(r, "consultar los ajustes de la señal", longitudMinima: 5);
       var st = Ajustes(r, 5);
       foreach (var (id, sz) in new[] { (0, 2), (1, 2), (2, 2), (4, 1) }) {  // frecuencia, resolucion, rango, canales: el maximo disponible
         if (!st.TryGetValue(id, out var vs) || vs.Count == 0) continue;
@@ -170,7 +180,7 @@ static async Task Capturar(DeviceInformation info, string baseUrl, HttpClient ht
       }
     }
     var rs = await Cmd(cmd.ToArray());
-    if (rs.Length < 4 || rs[3] != 0) throw new Exception($"el sensor rechazo iniciarlo (codigo {(rs.Length > 3 ? rs[3] : -1)})");
+    ComprobarRespuestaPmd(rs, "iniciar la señal");
     lock (lk) {
       factor[t] = 1.0;
       if (rs.Length > 5) { var p = Ajustes(rs, 5); if (p.TryGetValue(5, out var f) && f.Count > 0) factor[t] = BitConverter.Int32BitsToSingle((int)(uint)f[0]); }

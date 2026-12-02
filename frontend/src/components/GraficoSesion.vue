@@ -117,7 +117,7 @@ onBeforeUnmount(() => {
       <p v-if="error" class="estado err" role="alert">No se pudieron cargar las series. {{ error }}</p>
       <p v-else-if="!resultado" class="estado">Cargando las señales…</p>
       <div v-else>
-        <p v-if="sinMuestras.length" class="estado warn">Señales sin muestras en este tramo · {{ sinMuestras.map((clave) => NOMBRE[clave]).join(', ') }}</p>
+        <p v-if="sinMuestras.length" class="estado warn">Sin lecturas para graficar en este tramo · {{ sinMuestras.map((clave) => NOMBRE[clave]).join(', ') }}</p>
         <GraficoSerie
           v-for="clave in claves.filter((k) => resultado.series[k]?.length)"
           :key="sesion.id_sesion + clave"

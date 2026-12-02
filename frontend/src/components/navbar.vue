@@ -25,6 +25,9 @@ function salir() {
         <span class="icono"></span> Grabación en Vivo
         <span v-if="store.estado?.midiendo && !store.errores.estado" class="rec-dot" aria-label="Grabación en curso"></span>
       </RouterLink>
+      <RouterLink v-if="esProfesor" to="/graficos" class="nav-link">
+        Gráficos
+      </RouterLink>
       <RouterLink to="/sesiones" class="nav-link">
         <span class="icono"></span> {{ esProfesor ? 'Sesiones y Reportes' : 'Mis sesiones' }}
       </RouterLink>
